@@ -1,5 +1,6 @@
 // services/hashService.js
 import CryptoJS from 'crypto-js';
+import { keccak256, toUtf8Bytes } from 'ethers';
 
 /**
  * Normalize hash by removing '0x' prefix if present and converting to lowercase
@@ -9,6 +10,9 @@ export const normalizeHash = (hash: string | any): string => {
   let normalized = hash.toString().toLowerCase();
   return normalized.startsWith('0x') ? normalized.slice(2) : normalized;
 };
+
+export const createBlockchainDocumentHash = (fileContent: string): string =>
+  keccak256(toUtf8Bytes(fileContent));
 
 /**
  * Generate document hash with proper normalization
@@ -29,6 +33,18 @@ export const generateDocumentHash = (file: File, metadata: Record<string, any> =
         const wordArray = typeof arrayBuffer === 'string' 
           ? CryptoJS.enc.Utf8.parse(arrayBuffer)
           : CryptoJS.lib.WordArray.create(arrayBuffer as ArrayBuffer);
+        let binaryContent: string;
+        
+        if (typeof arrayBuffer === 'string') {
+          binaryContent = arrayBuffer;
+        } else {
+          const bytes = new Uint8Array(arrayBuffer as ArrayBuffer);
+          let binary = '';
+          for (let i = 0; i < bytes.byteLength; i++) {
+            binary += String.fromCharCode(bytes[i]);
+          }
+          binaryContent = binary;
+        }
         
         // Create consistent metadata object (order matters for hash consistency)
         const consistentMetadata = {
@@ -59,10 +75,12 @@ export const generateDocumentHash = (file: File, metadata: Record<string, any> =
         // Normalize all hashes to ensure 64-character format
         const fileHash = normalizeHash(rawFileHash);
         const fullHash = normalizeHash(rawFullHash);
+        const blockchainHash = normalizeHash(createBlockchainDocumentHash(binaryContent));
         
         resolve({
           hash: fileHash, // Use file hash only for verification (64 chars)
           fullHash: fullHash, // File + metadata hash (64 chars)
+          blockchainHash,
           metadata: sortedMetadata,
           fileOnly: true,
           file: {
@@ -103,11 +121,13 @@ export const verifyDocumentHash = async (file: File, expectedHash: string, optio
     
     console.log('🔢 Generated hash:', result.hash, `(${result.hash.length} chars)`);
     console.log('🔢 Generated full hash:', result.fullHash, `(${result.fullHash.length} chars)`);
+    console.log('🔗 Generated blockchain hash:', result.blockchainHash, `(${result.blockchainHash.length} chars)`);
     
     // Try multiple hash comparison strategies with normalized hashes
     const strategies = [
       { name: 'file_content_only', hash: result.hash, description: 'File Content Only' },
-      { name: 'file_with_metadata', hash: result.fullHash, description: 'File + Metadata' }
+      { name: 'file_with_metadata', hash: result.fullHash, description: 'File + Metadata' },
+      { name: 'blockchain_file_hash', hash: result.blockchainHash, description: 'Blockchain File Hash' }
     ];
     
     let matchFound = false;

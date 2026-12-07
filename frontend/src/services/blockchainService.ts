@@ -2,11 +2,10 @@ import {
   BrowserProvider,
   Signer,
   Contract,
-  keccak256,
-  toUtf8Bytes,
   ZeroAddress,
   ContractTransactionResponse,
 } from "ethers";
+import { createBlockchainDocumentHash } from "./hashService";
 import {
   DocumentMetadata,
   BlockchainDocument,
@@ -90,9 +89,7 @@ class BlockchainService {
   // We no longer include metadata in the hash.
   // =================================================================
   createDocumentHash(fileContent: string): string {
-    // const metadataString = JSON.stringify(metadata.toJSON()); // <-- REMOVED
-    // const combined = fileContent + metadataString; // <-- REMOVED
-    return keccak256(toUtf8Bytes(fileContent)); // <-- CHANGED
+    return createBlockchainDocumentHash(fileContent);
   }
   // =================================================================
 
